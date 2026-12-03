@@ -8,6 +8,8 @@ import { validateLead } from "@/lib/validate";
 import { isSuspiciouslyFast, verifyFormToken } from "@/lib/form-token";
 import type { LeadFormState } from "@/lib/form-state";
 import { SITE } from "@/lib/site";
+import { after } from "next/server";
+import { notifyNewLead } from "@/lib/notify-lead";
 
 /**
  * Public lead-capture action.
@@ -20,6 +22,9 @@ import { SITE } from "@/lib/site";
  *   4. Honeypot + server-signed timing token — silently files obvious bots as
  *      spam rather than telling them they were caught.
  *   5. Parameterised insert — the stored row can contain no SQL.
+ *
+ * Genuine enquiries are then emailed to the sales team, after the response
+ * has been sent (`after`), so mail delivery never slows or fails a submission.
  *
  * Note that nothing here echoes raw input back into HTML: the success screen is
  * static text, and React escapes any value it does render.
@@ -113,8 +118,9 @@ export async function submitLead(
   const looksAutomated = result.botSuspected || isSuspiciouslyFast(token.ageMs);
   const status = looksAutomated ? "spam" : "new";
 
+  let leadId: number;
   try {
-    await createLead(result.value, { ipHash, status });
+    leadId = await createLead(result.value, { ipHash, status });
   } catch {
     // Never surface a database error message to the public.
     await audit({ actor: "public", action: "lead.create_failed", ipHash });
@@ -125,6 +131,13 @@ export async function submitLead(
       errors: {},
       values: keepValues(formData),
     };
+  }
+
+  // Tell the team. Spam-trapped submissions are kept in the admin but never
+  // emailed, so a bot cannot use the form to flood anyone's inbox.
+  if (status === "new") {
+    const lead = result.value;
+    after(() => notifyNewLead(lead, leadId));
   }
 
   return {

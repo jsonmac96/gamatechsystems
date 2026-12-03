@@ -168,6 +168,12 @@ function vercelHost(name: string): string {
   return /^[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?$/.test(raw) ? raw : "";
 }
 
+/** Who is told about new enquiries unless LEAD_NOTIFY_TO says otherwise. */
+const DEFAULT_LEAD_RECIPIENTS = "red@gamatechsystems.com,jason@gamatechsystems.com";
+
+/** Deliberately strict: a plain address, no display names, comments or groups. */
+const SIMPLE_EMAIL = /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/;
+
 const siteUrl = readSiteUrl();
 
 /**
@@ -200,4 +206,41 @@ export const env = {
     username: (process.env.ADMIN_BOOTSTRAP_USERNAME ?? "").trim().toLowerCase().slice(0, 64),
     password: process.env.ADMIN_BOOTSTRAP_PASSWORD ?? "",
   },
+  /** Email alerts for new enquiries. See `readLeadNotify` below. */
+  leadNotify: readLeadNotify(),
 } as const;
+
+/**
+ * Who gets an email when a new enquiry arrives, and how it is sent.
+ *
+ * Mail goes out over SMTP as one of the company's own mailboxes. The domain's
+ * mail is hosted on Zoho, whose SPF and DKIM records are already published,
+ * so messages sent this way authenticate as gamatechsystems.com and are not
+ * flagged as spoofed. Any other SMTP service works by changing SMTP_HOST.
+ *
+ * Only SMTP_USER and SMTP_PASS are required. Until both are set, enquiries
+ * are still saved and shown in the admin — they simply are not emailed.
+ */
+function readLeadNotify() {
+  const user = (process.env.SMTP_USER ?? "").trim();
+  const pass = process.env.SMTP_PASS ?? "";
+  const port = Number.parseInt((process.env.SMTP_PORT ?? "465").trim(), 10);
+  const recipients = (process.env.LEAD_NOTIFY_TO ?? DEFAULT_LEAD_RECIPIENTS)
+    .split(",")
+    .map((s) => s.trim().toLowerCase())
+    .filter((s) => SIMPLE_EMAIL.test(s));
+
+  return {
+    enabled: Boolean(user && pass && recipients.length > 0),
+    host: (process.env.SMTP_HOST ?? "smtppro.zoho.com").trim(),
+    port: Number.isInteger(port) && port > 0 && port < 65536 ? port : 465,
+    /** Implicit TLS on 465; STARTTLS (required, never plaintext) otherwise. */
+    secure: (process.env.SMTP_PORT ?? "465").trim() === "465",
+    user,
+    pass,
+    /** Sender. Zoho only relays mail "from" the signed-in mailbox or its aliases. */
+    from: (process.env.LEAD_NOTIFY_FROM ?? "").trim() || user,
+    recipients,
+  };
+}
+
