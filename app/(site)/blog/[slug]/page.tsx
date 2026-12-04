@@ -18,6 +18,9 @@ import {
 import { extractHeadings, renderMarkdown, toPlainText } from "@/lib/markdown";
 import { isValidSlug } from "@/lib/validate";
 import { iso } from "@/lib/db";
+import { mediaInfo } from "@/lib/media";
+import { shareImageSize, shareImageUrl } from "@/lib/media-url";
+import PostCover from "@/components/PostCover";
 import JsonLd from "@/components/JsonLd";
 import Reveal from "@/components/Reveal";
 import Breadcrumbs from "@/components/Breadcrumbs";
@@ -55,7 +58,19 @@ export async function generateMetadata({
     return { title: "Article not found", robots: { index: false, follow: false } };
   }
 
+  // Link previews use the featured photo when the post has one.
+  const cover = post.cover_image_id ? await mediaInfo(post.cover_image_id) : null;
+  const ogImage =
+    cover && post.cover_image_id
+      ? {
+          url: shareImageUrl(post.cover_image_id),
+          alt: post.cover_alt || post.title,
+          ...shareImageSize(cover.width, cover.height),
+        }
+      : undefined;
+
   return pageMetadata({
+    ogImage,
     title: postMetaTitle(post),
     description: postMetaDescription(post),
     path: `/blog/${post.slug}`,
@@ -96,6 +111,7 @@ export default async function BlogPostPage({ params }: { params: Promise<Params>
             author: post.author_name,
             tags,
             wordCount,
+            image: post.cover_image_id ? shareImageUrl(post.cover_image_id) : undefined,
           }),
           breadcrumbSchema([
             { name: "Home", path: "/" },
@@ -161,6 +177,19 @@ export default async function BlogPostPage({ params }: { params: Promise<Params>
             </div>
           </div>
         </header>
+
+        {/* Featured photo */}
+        {post.cover_image_id ? (
+          <div className="container-page pb-12">
+            <PostCover
+              id={post.cover_image_id}
+              alt={post.cover_alt || post.title}
+              sizes="(min-width: 1088px) 1024px, (min-width: 640px) calc(100vw - 48px), calc(100vw - 40px)"
+              priority
+              className="mx-auto max-w-5xl rounded-3xl shadow-card"
+            />
+          </div>
+        ) : null}
 
         {/* Body */}
         <div className="container-page pb-16">

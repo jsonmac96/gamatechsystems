@@ -2,6 +2,7 @@ import "server-only";
 import { audit, execute, now, query, queryOne } from "@/lib/db";
 import { isValidSlug, type PostInput } from "@/lib/validate";
 import { readingTimeMinutes, toPlainText } from "@/lib/markdown";
+import { mediaInfo } from "@/lib/media";
 
 /** Blog persistence. All statements parameterised; slugs validated before use. */
 
@@ -14,6 +15,8 @@ export type Post = {
   excerpt: string;
   body_md: string;
   cover_alt: string;
+  /** Featured photo id, served at /media/<id>.webp. */
+  cover_image_id: string | null;
   tags: string;
   meta_title: string;
   meta_description: string;
@@ -30,7 +33,7 @@ export type Post = {
  * This is a module constant, not request input — the only values that ever
  * reach a query are bound as parameters.
  */
-const SELECT_COLUMNS = `id, slug, title, excerpt, body_md, cover_alt, tags,
+const SELECT_COLUMNS = `id, slug, title, excerpt, body_md, cover_alt, cover_image_id, tags,
   meta_title, meta_description, status, author_name, published_at, created_at, updated_at`;
 
 export type CreateResult =
@@ -42,6 +45,10 @@ export async function createPost(
   userId: number,
   actor: string,
 ): Promise<CreateResult> {
+  if (input.coverImageId && !(await mediaInfo(input.coverImageId))) {
+    return { ok: false, field: "coverImageId", message: "That photo is no longer available. Please upload it again." };
+  }
+
   const slug = await ensureUniqueSlug(input.slug);
   const timestamp = now();
   const publishedAt = input.status === "published" ? timestamp : null;
@@ -50,8 +57,8 @@ export async function createPost(
     const row = await queryOne<{ id: number }>(
       `INSERT INTO posts
          (slug, title, excerpt, body_md, cover_alt, tags, meta_title, meta_description,
-          status, author_name, published_at, created_at, updated_at, created_by)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+          status, author_name, published_at, created_at, updated_at, created_by, cover_image_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
        RETURNING id`,
       [
         slug,
@@ -68,6 +75,7 @@ export async function createPost(
         timestamp,
         timestamp,
         userId,
+        input.coverImageId,
       ],
     );
 
@@ -98,6 +106,9 @@ export async function updatePost(
     [id],
   );
   if (!existing) return { ok: false, message: "That post no longer exists." };
+  if (input.coverImageId && !(await mediaInfo(input.coverImageId))) {
+    return { ok: false, field: "coverImageId", message: "That photo is no longer available. Please upload it again." };
+  }
 
   const slug = input.slug === existing.slug ? existing.slug : await ensureUniqueSlug(input.slug, id);
 
@@ -112,7 +123,8 @@ export async function updatePost(
          slug = $1, title = $2, excerpt = $3, body_md = $4,
          cover_alt = $5, tags = $6, meta_title = $7,
          meta_description = $8, status = $9,
-         author_name = $10, published_at = $11, updated_at = $12
+         author_name = $10, published_at = $11, updated_at = $12,
+         cover_image_id = $14
        WHERE id = $13`,
       [
         slug,
@@ -128,6 +140,7 @@ export async function updatePost(
         publishedAt,
         now(),
         id,
+        input.coverImageId,
       ],
     );
 

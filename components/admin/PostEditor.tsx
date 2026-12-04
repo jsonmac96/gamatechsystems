@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { createPostAction, updatePostAction } from "@/app/actions/admin";
 import { initialPostFormState } from "@/lib/form-state";
+import CoverUpload from "@/components/admin/CoverUpload";
 import type { Post } from "@/lib/posts";
 
 /**
@@ -37,6 +38,20 @@ export default function PostEditor({ post }: { post?: Post }) {
     values.metaDescription ?? post?.meta_description ?? "",
   );
   const [metaTitle, setMetaTitle] = useState(values.metaTitle ?? post?.meta_title ?? "");
+  // True while a featured photo is uploading, so the post cannot be saved
+  // without it.
+  const [coverBusy, setCoverBusy] = useState(false);
+  // React resets a form after its action runs. A reset puts a <select> back
+  // on whichever option is marked as its default, so after any validation
+  // error Status would snap back to "Draft" and the next save would quietly
+  // unpublish the post. Keep the default mark on the current choice.
+  const [status, setStatus] = useState<string>(values.status ?? post?.status ?? "draft");
+  const statusRef = useRef<HTMLSelectElement>(null);
+  useEffect(() => {
+    for (const option of Array.from(statusRef.current?.options ?? [])) {
+      option.defaultSelected = option.value === status;
+    }
+  }, [status]);
 
   const onTitleChange = (next: string) => {
     setTitle(next);
@@ -146,6 +161,18 @@ export default function PostEditor({ post }: { post?: Post }) {
             </div>
           </div>
 
+          <CoverUpload
+            initialId={
+              values.coverImageId !== undefined
+                ? values.coverImageId || null
+                : (post?.cover_image_id ?? null)
+            }
+            initialAlt={values.coverAlt ?? post?.cover_alt ?? ""}
+            idError={err.coverImageId}
+            altError={err.coverAlt}
+            onBusyChange={setCoverBusy}
+          />
+
           <div className="admin-card p-6">
             <label htmlFor="bodyMd" className="field-label">
               Article body <span className="text-red-600 dark:text-red-400">*</span>
@@ -185,7 +212,9 @@ export default function PostEditor({ post }: { post?: Post }) {
               <select
                 id="status"
                 name="status"
-                defaultValue={values.status ?? post?.status ?? "draft"}
+                ref={statusRef}
+                value={status}
+                onChange={(event) => setStatus(event.target.value)}
                 className="field"
               >
                 <option value="draft">Draft — not visible publicly</option>
@@ -227,7 +256,7 @@ export default function PostEditor({ post }: { post?: Post }) {
             </div>
 
             <div className="mt-6 space-y-2.5">
-              <SaveButton isEdit={isEdit} />
+              <SaveButton isEdit={isEdit} blocked={coverBusy} />
               <Link href="/admin/posts" className="btn-secondary w-full justify-center text-sm">
                 Cancel
               </Link>
@@ -289,24 +318,6 @@ export default function PostEditor({ post }: { post?: Post }) {
               )}
             </div>
 
-            <div className="mt-5">
-              <label htmlFor="coverAlt" className="field-label">
-                Cover image description
-              </label>
-              <input
-                id="coverAlt"
-                name="coverAlt"
-                type="text"
-                maxLength={160}
-                defaultValue={values.coverAlt ?? post?.cover_alt ?? ""}
-                className="field"
-                placeholder="Warehouse staff checking stock on a tablet"
-              />
-              <p className="field-hint">
-                Alt text for the generated cover graphic. Describe it for someone who cannot see
-                it.
-              </p>
-            </div>
           </div>
 
           {/* Live search-result preview */}
@@ -332,13 +343,13 @@ export default function PostEditor({ post }: { post?: Post }) {
   );
 }
 
-function SaveButton({ isEdit }: { isEdit: boolean }) {
+function SaveButton({ isEdit, blocked }: { isEdit: boolean; blocked: boolean }) {
   const { pending } = useFormStatus();
 
   return (
     <button
       type="submit"
-      disabled={pending}
+      disabled={pending || blocked}
       className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-brand-600 to-brand-500 px-5 py-3 text-sm font-bold text-white shadow-glow transition-all duration-200 enabled:hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50"
     >
       {pending ? (
@@ -349,6 +360,8 @@ function SaveButton({ isEdit }: { isEdit: boolean }) {
           </svg>
           Saving…
         </>
+      ) : blocked ? (
+        "Waiting for photo…"
       ) : isEdit ? (
         "Save changes"
       ) : (

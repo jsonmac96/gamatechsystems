@@ -5,6 +5,7 @@ import { PRODUCTS } from "@/lib/products";
 import { SERVICES } from "@/lib/services";
 import { companyFaqSchema, pageMetadata } from "@/lib/seo";
 import { listPublishedPosts } from "@/lib/posts";
+import PostCover from "@/components/PostCover";
 import { issueFormToken } from "@/lib/form-token";
 import { iso } from "@/lib/db";
 import JsonLd from "@/components/JsonLd";
@@ -382,6 +383,14 @@ export default async function HomePage() {
               {posts.map((post, index) => (
                 <Reveal as="li" key={post.id} delay={index * 90}>
                   <Link href={`/blog/${post.slug}`} className="card-interactive group flex h-full flex-col">
+                    {post.cover_image_id ? (
+                      <PostCover
+                        id={post.cover_image_id}
+                        alt={post.cover_alt || post.title}
+                        sizes="(min-width: 1024px) 320px, (min-width: 768px) 30vw, 100vw"
+                        className="-mx-2 -mt-2 mb-5 rounded-2xl"
+                      />
+                    ) : null}
                     <time
                       dateTime={iso(post.published_at ?? post.created_at)}
                       className="text-xs font-semibold uppercase tracking-wider text-accent-700 dark:text-accent-400"

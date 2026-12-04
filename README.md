@@ -142,6 +142,11 @@ missing or malformed value fails loudly rather than silently degrading.
 | `DATABASE_URL` | yes | PostgreSQL connection string. On Vercel + Neon use the **pooled** string (host contains `-pooler`). TLS is on unless the URL says `sslmode=disable`. |
 | `ALLOWED_ORIGINS` | no | Extra origins permitted to submit forms, comma separated. Only needed when the site answers on more than one hostname. |
 | `TRUST_PROXY` | no | Set to `1` **only** behind a reverse proxy you control. See [Rate limiting](#rate-limiting-and-the-login-lockout). |
+| `SMTP_USER` | for email alerts | Mailbox that sends enquiry alerts, e.g. `notifications@gamatechsystems.com`. |
+| `SMTP_PASS` | for email alerts | An **app-specific password** for that mailbox, not its login password. Mark it *Sensitive* on Vercel. |
+| `SMTP_HOST` / `SMTP_PORT` | no | Default `smtppro.zoho.com` / `465`. Port 465 uses implicit TLS; any other port must upgrade with STARTTLS or the send is refused. |
+| `LEAD_NOTIFY_TO` | no | Comma-separated recipients. Default `red@gamatechsystems.com,jason@gamatechsystems.com`. |
+| `LEAD_NOTIFY_FROM` | no | Sender address. Defaults to `SMTP_USER`; Zoho only accepts that mailbox or its aliases. |
 
 Content lives in three files, and every page, the sitemap and the structured data follow
 from them:
@@ -171,6 +176,22 @@ exported to CSV.
 Submissions caught by the anti-spam checks are filed as `spam` and hidden from the default
 view — choose the **spam** filter to review them.
 
+### Email alerts
+
+Every genuine enquiry is also emailed to `LEAD_NOTIFY_TO` (by default
+red@gamatechsystems.com and jason@gamatechsystems.com), in plain text, with **Reply-To**
+set to the visitor so replying answers them directly. Spam-trapped submissions are never
+emailed, so the form cannot be used to flood an inbox.
+
+The email is sent after the visitor has seen the confirmation (`after()` in
+`app/actions/lead.ts`), so a slow or failing mail server never delays or breaks a
+submission — the enquiry is already saved in the admin. Each attempt is recorded in the
+audit log as `lead.notified`, `lead.notify_failed` (with an error code such as `EAUTH`)
+or `lead.notify_skipped` (SMTP not configured yet).
+
+Mail is sent through Zoho, which hosts the domain's email and whose SPF and DKIM records
+are already published, so alerts authenticate as gamatechsystems.com.
+
 ### Blog
 
 Articles are written in a restricted Markdown dialect: `##`/`###`/`####` headings,
@@ -183,6 +204,19 @@ rather than a limitation.
 
 Drafts are unreachable publicly, even by guessing the URL, and never appear in the
 sitemap. Publishing refreshes the home page, the blog index and the sitemap immediately.
+
+### Featured photos
+
+Each post can have a featured photo, uploaded in the editor (JPEG, PNG or WebP, up to
+4 MB; the editor shrinks larger phone photos before uploading). It appears at the top of
+the article, on the blog page and home page cards, and as the link-preview image when the
+post is shared. A photo needs a short description (alt text).
+
+Uploads are never stored as received: `lib/media.ts` decodes each one and re-encodes it to
+WebP (at most 2400 px), which rejects anything that is not really an image and strips
+camera and GPS metadata. Images live in the `media` table and are served from
+`/media/<id>.webp` (and a JPEG copy at `/media/<id>.jpg` for link previews). Uploads no
+post uses are deleted after a day.
 
 ---
 

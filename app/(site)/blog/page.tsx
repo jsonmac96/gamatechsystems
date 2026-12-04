@@ -13,6 +13,7 @@ import JsonLd from "@/components/JsonLd";
 import Reveal from "@/components/Reveal";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import CtaBand from "@/components/CtaBand";
+import PostCover from "@/components/PostCover";
 
 export const metadata: Metadata = pageMetadata({
   title: "Insights for Growing Businesses",
@@ -124,7 +125,16 @@ export default async function BlogIndexPage() {
                     className="group block overflow-hidden rounded-3xl border border-ink-200 bg-white shadow-card transition-all duration-300 hover:-translate-y-1 hover:border-brand-300 hover:shadow-lift dark:border-ink-800 dark:bg-ink-900/60 dark:hover:border-brand-700"
                   >
                     <div className="grid lg:grid-cols-2">
-                      {/* Decorative generated cover — no image file to break or compress */}
+                      {featured.cover_image_id ? (
+                        <PostCover
+                          id={featured.cover_image_id}
+                          alt={featured.cover_alt || featured.title}
+                          sizes="(min-width: 1024px) 544px, 100vw"
+                          priority
+                          className="lg:aspect-auto lg:h-full lg:min-h-[16rem]"
+                        />
+                      ) : (
+                      /* Decorative generated cover, for posts without a photo */
                       <div
                         className="relative hidden min-h-[16rem] overflow-hidden bg-gradient-to-br from-brand-600 via-brand-700 to-ink-900 lg:block"
                         role="img"
@@ -136,6 +146,7 @@ export default async function BlogIndexPage() {
                           Featured
                         </span>
                       </div>
+                      )}
 
                       <div className="p-8 sm:p-10">
                         <PostMeta post={featured} />
@@ -163,6 +174,14 @@ export default async function BlogIndexPage() {
                         href={`/blog/${post.slug}`}
                         className="card-interactive group flex h-full flex-col"
                       >
+                        {post.cover_image_id ? (
+                          <PostCover
+                            id={post.cover_image_id}
+                            alt={post.cover_alt || post.title}
+                            sizes="(min-width: 1024px) 320px, (min-width: 768px) 45vw, 100vw"
+                            className="-mx-2 -mt-2 mb-5 rounded-2xl"
+                          />
+                        ) : null}
                         <PostMeta post={post} />
                         <h3 className="mt-3 text-lg font-bold leading-snug text-ink-900 group-hover:text-brand-700 dark:text-white dark:group-hover:text-brand-300">
                           {post.title}

@@ -258,7 +258,7 @@ function asId(value: FormDataEntryValue | null): number | null {
 
 function keepPostValues(formData: FormData): Record<string, string> {
   const keys = [
-    "title", "slug", "excerpt", "bodyMd", "coverAlt",
+    "title", "slug", "excerpt", "bodyMd", "coverAlt", "coverImageId",
     "tags", "metaTitle", "metaDescription", "status", "authorName",
   ];
   const values: Record<string, string> = {};
