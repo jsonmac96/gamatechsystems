@@ -299,6 +299,8 @@ export function articleSchema(input: {
   author: string;
   tags: string[];
   wordCount: number;
+  /** Site-relative URL of the featured photo's share copy, if the post has one. */
+  image?: string;
 }) {
   const url = `${SITE.url}/blog/${input.slug}`;
   return {
@@ -313,7 +315,8 @@ export function articleSchema(input: {
     dateModified: input.updatedAt,
     author: { "@type": "Organization", name: input.author, url: SITE.url },
     publisher: { "@id": ORG_ID },
-    image: [`${SITE.url}/blog/${input.slug}/opengraph-image`],
+    // The featured photo when there is one, otherwise the site's share image.
+    image: [`${SITE.url}${input.image ?? DEFAULT_OG_IMAGE.url}`],
     keywords: input.tags.join(", "),
     wordCount: input.wordCount,
     inLanguage: SITE.language,

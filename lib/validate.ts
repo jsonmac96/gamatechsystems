@@ -268,6 +268,8 @@ export type PostInput = {
   excerpt: string;
   bodyMd: string;
   coverAlt: string;
+  /** Uploaded featured photo (see lib/media.ts), or null for none. */
+  coverImageId: string | null;
   tags: string;
   metaTitle: string;
   metaDescription: string;
@@ -296,6 +298,19 @@ export function validatePost(form: { get(key: string): unknown }): Validated<Pos
   if (bodyMd.length < 80) errors.bodyMd = "The article body should be at least 80 characters.";
 
   const coverAlt = cleanText(form.get("coverAlt"), 160);
+  const coverRaw = cleanText(form.get("coverImageId"), 40);
+  let coverImageId: string | null = null;
+  if (coverRaw) {
+    if (/^[A-Za-z0-9_-]{22}$/.test(coverRaw)) {
+      coverImageId = coverRaw;
+      if (coverAlt.length < 5) {
+        errors.coverAlt =
+          "Describe the photo in a few words. It is read aloud to people who cannot see it, and search engines use it.";
+      }
+    } else {
+      errors.coverImageId = "The photo upload was not recognised. Please choose the photo again.";
+    }
+  }
   const tags = cleanText(form.get("tags"), 160)
     .split(",")
     .map((t) => cleanText(t, 32))
@@ -323,6 +338,7 @@ export function validatePost(form: { get(key: string): unknown }): Validated<Pos
       excerpt,
       bodyMd,
       coverAlt,
+      coverImageId,
       tags,
       metaTitle,
       metaDescription,

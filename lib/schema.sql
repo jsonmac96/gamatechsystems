@@ -79,6 +79,23 @@ CREATE TABLE IF NOT EXISTS leads (
 CREATE INDEX IF NOT EXISTS idx_leads_created ON leads(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_leads_status  ON leads(status);
 
+-- Uploaded images -----------------------------------------------------------
+-- Blog featured photos. Every upload is decoded and re-encoded to WebP by
+-- lib/media.ts before it is stored, so what is kept is always a clean image
+-- with no metadata (camera, GPS) and nothing smuggled inside it. The id is
+-- 128 random bits, so an image cannot be found by guessing.
+CREATE TABLE IF NOT EXISTS media (
+  id          text        PRIMARY KEY CHECK (id ~ '^[A-Za-z0-9_-]{22}$'),
+  mime        text        NOT NULL CHECK (mime = 'image/webp'),
+  width       integer     NOT NULL CHECK (width  BETWEEN 1 AND 4000),
+  height      integer     NOT NULL CHECK (height BETWEEN 1 AND 4000),
+  byte_size   integer     NOT NULL CHECK (byte_size BETWEEN 1 AND 5000000),
+  data        bytea       NOT NULL,
+  created_at  timestamptz NOT NULL,
+  created_by  integer     REFERENCES admin_users(id) ON DELETE SET NULL
+);
+CREATE INDEX IF NOT EXISTS idx_media_created ON media(created_at);
+
 -- Blog ----------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS posts (
   id               integer     GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -99,6 +116,10 @@ CREATE TABLE IF NOT EXISTS posts (
   created_by       integer     REFERENCES admin_users(id) ON DELETE SET NULL
 );
 CREATE INDEX IF NOT EXISTS idx_posts_status_pub ON posts(status, published_at DESC);
+-- Featured photo, added after launch. Deleting the image clears it rather
+-- than deleting the post.
+ALTER TABLE posts ADD COLUMN IF NOT EXISTS cover_image_id text
+  REFERENCES media(id) ON DELETE SET NULL;
 
 -- Audit trail ---------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS audit_log (

@@ -12,6 +12,7 @@ import {
   secondsFromNow,
 } from "@/lib/db";
 import { env } from "@/lib/env";
+import { pruneUnusedMedia } from "@/lib/media";
 import { keyedHash, randomToken } from "@/lib/crypto";
 import { getClientContext } from "@/lib/request-context";
 import {
@@ -209,6 +210,7 @@ export async function login(
 
   await audit({ actor: username, action: "login.success", ipHash });
   await pruneExpired();
+  await pruneUnusedMedia();
 
   return { ok: true };
 }

@@ -31,7 +31,8 @@ import { checkPasswordStrength, hashPassword } from "@/lib/password.mjs";
 // range, so parse it to a number and keep the call sites simple.
 types.setTypeParser(20, (value: string) => Number.parseInt(value, 10));
 
-type Primitive = string | number | boolean | Date | null;
+/** Bound query parameters. Buffer is sent as bytea (uploaded images). */
+type Primitive = string | number | boolean | Date | Buffer | null;
 
 const globalForDb = globalThis as unknown as {
   __gamatechPool?: Pool;

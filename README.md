@@ -205,6 +205,19 @@ rather than a limitation.
 Drafts are unreachable publicly, even by guessing the URL, and never appear in the
 sitemap. Publishing refreshes the home page, the blog index and the sitemap immediately.
 
+### Featured photos
+
+Each post can have a featured photo, uploaded in the editor (JPEG, PNG or WebP, up to
+4 MB; the editor shrinks larger phone photos before uploading). It appears at the top of
+the article, on the blog page and home page cards, and as the link-preview image when the
+post is shared. A photo needs a short description (alt text).
+
+Uploads are never stored as received: `lib/media.ts` decodes each one and re-encodes it to
+WebP (at most 2400 px), which rejects anything that is not really an image and strips
+camera and GPS metadata. Images live in the `media` table and are served from
+`/media/<id>.webp` (and a JPEG copy at `/media/<id>.jpg` for link previews). Uploads no
+post uses are deleted after a day.
+
 ---
 
 ## Security

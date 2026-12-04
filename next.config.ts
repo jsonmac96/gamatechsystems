@@ -69,8 +69,11 @@ const nextConfig: NextConfig = {
   },
   images: {
     formats: ["image/avif", "image/webp"],
-    // No remote image hosts are allowed; all imagery is local SVG/CSS.
+    // No remote image hosts are allowed.
     remotePatterns: [],
+    // The optimiser only resizes uploaded blog photos (app/media/[file]),
+    // with no query string, so it cannot be pointed at anything else.
+    localPatterns: [{ pathname: "/media/**", search: "" }],
     dangerouslyAllowSVG: false,
   },
   async headers() {
